@@ -1,0 +1,39 @@
+name: Disk and Toolkit layout review
+on:
+  push:
+    branches: [ja-layout-review]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      WGPU_BACKEND: dx12
+      WTM_REVIEW_LANGS: ja
+      WTM_REVIEW_TABS: Disks,Toolkit
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Test disk sampler ordering
+        run: cargo test --locked -p wtm-sys -j 2 disk::tests
+      - name: Test compact layout and drive labels
+        shell: pwsh
+        run: |
+          cargo test --locked -p wtm-gui --features visual-tests -j 2 toolkit_controls_fit_in_a_compact_japanese_window
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p wtm-gui --features visual-tests -j 2 disks_tab::tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Render Japanese desktop screens
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p wtm-gui --features visual-tests -j 2 render_release_review -- --test-threads=1 --nocapture
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: ${{ !cancelled() }}
+        with:
+          name: ja-layout-review
+          path: target/visual-review/locales/ja/
+          if-no-files-found: error
