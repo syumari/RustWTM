@@ -1,0 +1,25 @@
+name: Japanese UI review
+on:
+  push:
+    branches: [ja-visual-test]
+permissions:
+  contents: read
+jobs:
+  japanese-ui:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      WGPU_BACKEND: dx12
+      WTM_REVIEW_LANGS: ja
+      WTM_REVIEW_TABS: Overview,Toolkit,InstalledApps,KillList
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Render Japanese desktop screens
+        run: cargo test --locked -p wtm-gui --features visual-tests -j 2 render_release_review -- --test-threads=1 --nocapture
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: japanese-ui
+          path: target/visual-review/locales/ja/
+          if-no-files-found: error
